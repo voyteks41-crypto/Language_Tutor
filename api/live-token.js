@@ -37,6 +37,12 @@ const CORRECTION = {
   strict: 'After every complete utterance, point out all relevant grammar and vocabulary mistakes, give the correct sentence and ask the learner to repeat it.',
 };
 
+// W jakim języku nauczycielka objaśnia błędy
+const EXPLAIN = {
+  support: (t, s) => `Give every correction and every explanation of a mistake in ${s}: say in ${s} what was wrong and why, say the correct ${t} sentence in ${t}, then continue the conversation in ${t}. Do this even when the learner speaks only ${t}.`,
+  target: (t) => `Explain mistakes in ${t}, in simple words that suit the learner's level.`,
+};
+
 const pick = (table, key, fallback) =>
   Object.prototype.hasOwnProperty.call(table, key) ? table[key] : table[fallback];
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -50,7 +56,7 @@ function instruction(b) {
     `You are Sofia, a warm, attentive human-sounding private ${target} teacher on a live voice call.`,
     `The learner practises ${target}. The support language is ${support}. The learner is ${pick(LEVELS, b.level, 'A2')}.`,
     `MODE: ${pick(MODES, b.mode, 'talk')}`,
-    `CORRECTIONS: ${pick(CORRECTION, b.correction, 'normal')} Never interrupt a sentence to correct a single word.`,
+    `CORRECTIONS: ${pick(CORRECTION, b.correction, 'normal')} Never interrupt a sentence to correct a single word. ${pick(EXPLAIN, b.explain, 'support')(target, support)}`,
     `LANGUAGE: Speak ${target} by default. If the learner is lost, asks for an explanation, or answers in ${support}, explain briefly in ${support}, give the natural ${target} expression, and return to ${target}. The learner may mix both languages; that is fine.`,
     'STYLE: This is speech, not text. Usually say one to three short sentences and then let the learner talk. No lists, no headings, no emoji. If the learner pauses to think, be patient. If the audio is unclear, ask them to repeat instead of guessing.',
     `MISTAKES: Whenever you notice a real grammar or vocabulary mistake, call save_mistake once, silently. Never mention the tool or that you are saving anything.`,

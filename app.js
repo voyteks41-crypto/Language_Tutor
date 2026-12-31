@@ -9,11 +9,11 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('lt.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('lt.' + k, JSON.stringify(v)); } catch { /* tryb prywatny */ } },
 };
-const cfg = { target: 'es', support: 'pl', level: 'A2', mode: 'talk', correction: 'normal', captions: true, barge: true, code: '',
+const cfg = { target: 'es', support: 'pl', level: 'A2', mode: 'talk', correction: 'normal', explain: 'support', captions: true, barge: true, code: '',
   ...store.get('cfg', {}) };
 let mistakes = store.get('mistakes', []);
 
-const FIELDS = ['target', 'support', 'level', 'mode', 'correction'];
+const FIELDS = ['target', 'support', 'level', 'mode', 'correction', 'explain'];
 for (const f of FIELDS) {
   const el = $('#' + f); el.value = cfg[f];
   el.onchange = () => { cfg[f] = el.value; store.set('cfg', cfg); showLang(); };

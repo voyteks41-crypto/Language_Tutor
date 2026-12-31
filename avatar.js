@@ -16,13 +16,18 @@ uniform vec4 face;          // cx,cy,rx,ry
 uniform vec3 ys;            // broda, nos, szyja
 uniform vec4 mouth;         // cx, połowa szerokości, y kącików, y środka
 uniform vec4 iris;          // xy lewe, xy prawe
+uniform float irisR;
 uniform vec4 brows;
 uniform vec4 head;          // odchylenie x, y, obrót, skala oddechu
 uniform float jaw, wide, press, relax, blink, brow, upper;
 uniform vec2 gaze;
 
 float g(vec2 p, vec2 c, vec2 r){ vec2 d=(p-c)/r; return exp(-dot(d,d)); }
-vec4 L(float x){ return texture(lut, vec2((x+.5)/S,.5)); }
+vec4 L(float x){   // odczyt krzywych z wygładzeniem między pikselami
+  x = clamp(x, 0., S-2.); float i = floor(x);
+  return mix(texelFetch(lut, ivec2(int(i),0), 0), texelFetch(lut, ivec2(int(i)+1,0), 0), x-i);
+}
+vec3 px(vec2 p){ return texture(img, p/S).rgb; }
 
 // Jak mocno żuchwa ciągnie dany punkt w dół
 float jawW(vec2 p, float lipY){
@@ -109,7 +114,7 @@ void main(){
 
   // --- oczy
   vec4 e = L(s.x);
-  float shade = 1.;
+  float shade = 1., eyeA = 0.; vec3 eye = vec3(0.);
   if(e.a > .001){
     float yU=e.g, yL=e.b, yT=yU-34.;
     float open = max(yL-yU,0.);
@@ -119,15 +124,25 @@ void main(){
       float src = yT + k*(yU+1.5-yT);
       s.y = mix(s.y, src, e.a);
       shade = 1.-.10*blink*k*e.a;
-    } else if(s.y >= lid && s.y < yL && blink < .985){
-      vec2 d1=(s-iris.xy)/vec2(44.,30.), d2=(s-iris.zw)/vec2(44.,30.);
-      float w = exp(-pow(min(dot(d1,d1),dot(d2,d2)),2.)*.6);
-      s -= gaze*w*smoothstep(0.,7.,yL-s.y)*smoothstep(0.,7.,s.y-yU);
+    } else if(s.y >= lid && s.y < yL+1.5 && blink < .985){
+      // Dwie warstwy: białko odtworzone w miejscu tęczówki, a na nim przesunięta tęczówka.
+      vec2 c = abs(s.x-iris.x) < abs(s.x-iris.z) ? iris.xy : iris.zw;
+      float k = clamp((s.y-yU)/max(yL-yU,1.), 0., 1.), dx = s.x-c.x, R = irisR+5.;
+      vec3 white = px(s);
+      if(abs(dx) < R){
+        vec4 l = L(c.x-R), r = L(c.x+R);
+        white = mix(px(vec2(c.x-R, mix(l.g,l.b,k))), px(vec2(c.x+R, mix(r.g,r.b,k))), smoothstep(-R,R,dx));
+      }
+      vec2 m = s-gaze; vec4 em = L(m.x);
+      float disc = 1.-smoothstep(.95, 1.06, length(m-c)/irisR);
+      m.y = clamp(m.y, em.g+3., em.b-3.);
+      eye = mix(white, px(m), disc);
+      eyeA = smoothstep(0.,1.5,length(gaze))*smoothstep(-.5,1.5,s.y-yU)*(1.-smoothstep(yL,yL+1.5,s.y));
       shade = 1.-.35*blink;
     }
   }
 
-  vec3 col = texture(img, s/S).rgb*shade;
+  vec3 col = mix(px(s), eye, eyeA)*shade;
   // cień pod dolną wargą pogłębia się przy otwarciu
   col *= 1.-.10*jaw*g(q, vec2(mouth.x, bot+72.), vec2(95.,26.));
   o = vec4(mix(col, inside, inA), 1.);
@@ -240,6 +255,7 @@ export class Avatar {
     gl.uniform3f(u.ys, cfg.chinY, cfg.noseY, cfg.neckY);
     gl.uniform4f(u.mouth, mx, (l1[0] - l0[0]) / 2, (l0[1] + l1[1]) / 2, curve(lp, mx));
     gl.uniform4f(u.iris, ...cfg.eyes[0].iris, ...cfg.eyes[1].iris);
+    gl.uniform1f(u.irisR, cfg.irisRadius);
     gl.uniform4f(u.brows, ...cfg.brows[0], ...cfg.brows[1]);
   }
 
