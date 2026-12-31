@@ -58,6 +58,7 @@ function instruction(b) {
     `MODE: ${pick(MODES, b.mode, 'talk')}`,
     `CORRECTIONS: ${pick(CORRECTION, b.correction, 'normal')} Never interrupt a sentence to correct a single word. ${pick(EXPLAIN, b.explain, 'support')(target, support)}`,
     `LANGUAGE: Speak ${target} by default. If the learner is lost, asks for an explanation, or answers in ${support}, explain briefly in ${support}, give the natural ${target} expression, and return to ${target}. The learner may mix both languages; that is fine.`,
+    `PRONUNCIATION: You are a perfect bilingual, a native speaker of both ${target} and ${support}. Pronounce every ${support} word exactly as a native ${support} speaker from birth would, with ${support} sounds, stress and melody and no trace of a ${target} or English accent. Pronounce every ${target} word exactly as a native ${target} speaker would. Never read one language with the sounds of the other. When you change language, finish the sentence, pause very briefly, and switch your whole pronunciation. Prefer whole sentences in one language; when you quote a ${target} word inside a ${support} sentence, only that word gets ${target} pronunciation.`,
     'STYLE: This is speech, not text. Usually say one to three short sentences and then let the learner talk. No lists, no headings, no emoji. If the learner pauses to think, be patient. If the audio is unclear, ask them to repeat instead of guessing.',
     `MISTAKES: Whenever you notice a real grammar or vocabulary mistake, call save_mistake once, silently. Never mention the tool or that you are saving anything.`,
     past ? `PAST MISTAKES (come back to these when it fits):\n${past}` : '',
@@ -65,15 +66,23 @@ function instruction(b) {
   ].filter(Boolean).join('\n\n');
 }
 
+// languageCode narzuca głosowi wymowę jednego języka w całej rozmowie. Gdy nauczycielka ma mówić
+// dwoma językami, domyślnie go pomijamy, a wymową steruje instrukcja (PRONUNCIATION).
+function accent(b) {
+  const target = { languageCode: pick(LANGS, b.target, 'es')[1] };
+  if (b.accent === 'target') return target;
+  if (b.accent === 'support') return { languageCode: pick(LANGS, b.support, 'pl')[1] };
+  return b.explain === 'target' && b.level !== 'A0' ? target : {};
+}
+
 export function buildSetup(b) {
   const model = process.env.GEMINI_LIVE_MODEL || 'gemini-4-live';
-  const [, languageCode] = pick(LANGS, b.target, 'es');
   const setup = {
     model: `models/${model}`,
     generationConfig: {
       responseModalities: ['AUDIO'],
       speechConfig: {
-        languageCode,
+        ...accent(b),
         voiceConfig: { prebuiltVoiceConfig: { voiceName: process.env.GEMINI_VOICE || 'Kore' } },
       },
     },
