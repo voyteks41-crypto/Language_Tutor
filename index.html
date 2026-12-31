@@ -2,377 +2,95 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Language Tutor — Avatar 01 — v0.2</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8f9698">
+<title>Language Tutor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/192.png">
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f3f2ef;color:#202124;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
-.app{max-width:720px;min-height:100vh;margin:auto;display:flex;flex-direction:column}
-header{padding:18px 20px;display:flex;justify-content:space-between}
-.title{font-weight:700}.status{font-size:13px;opacity:.6}
-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
-.avatar{width:min(70vw,360px);aspect-ratio:1/1;border-radius:50%;overflow:hidden;box-shadow:0 14px 45px #0002;transition:.2s}
-.avatar img{width:100%;height:100%;object-fit:cover}
-.avatar.listening{box-shadow:0 0 0 8px #ffffffaa,0 14px 45px #0003}
-.avatar.speaking{transform:scale(1.015)}
-.bubble{margin-top:26px;background:#fff;border-radius:22px;padding:18px 20px;width:min(92%,560px);font-size:18px;line-height:1.45;box-shadow:0 5px 20px #0000000b}
-.heard{margin-top:10px;font-size:14px;opacity:.55;text-align:center;min-height:20px}
-.controls{padding:20px;display:flex;justify-content:center;gap:10px}
-button{border:0;border-radius:999px;padding:13px 20px;background:#222;color:#fff;font-size:15px}
-button:disabled{opacity:.45}
-.hint{text-align:center;font-size:12px;opacity:.55;padding:0 20px 22px}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:#8f9698;color:#fff;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#face,#still{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+.shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#14181a99 0,#14181a00 17%,#14181a00 52%,#14181ae0 100%)}
+header{position:fixed;top:0;left:0;right:0;padding:calc(14px + env(safe-area-inset-top)) 18px 0;display:flex;justify-content:space-between;align-items:flex-start}
+#lang{font-weight:650}
+#status,#lat{font-size:14px;opacity:.85}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ffd28a;outline-offset:2px}
+.round{width:52px;height:52px;border-radius:50%;background:#14181a80;display:grid;place-items:center;position:relative}
+.round svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.round[aria-pressed=true]{background:#fff;color:#14181a}
+#count{position:absolute}#count:not(:empty){top:-3px;right:-3px;min-width:20px;padding:0 5px;border-radius:10px;background:#ffd28a;color:#14181a;font-size:12px;line-height:20px;font-weight:700}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:0 18px calc(22px + env(safe-area-inset-bottom));max-width:640px;margin:auto}
+#caps{max-height:30vh;overflow:auto;margin-bottom:18px;text-shadow:0 1px 6px #0009}
+#you{font-size:15px;opacity:.8;margin-bottom:4px}
+#her{font-size:20px;line-height:1.35;font-weight:550}
+#error{background:#fff;color:#7a1f12;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:15px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#talk{--lvl:0;flex:1;max-width:280px;height:58px;border-radius:29px;background:#fff;color:#14181a;font-weight:650;font-size:17px;box-shadow:0 0 0 calc(var(--lvl)*9px) #ffffff55}
+#talk .on{display:none}
+body:not([data-state=off]) #talk{background:#c23b2a;color:#fff}
+body:not([data-state=off]) #talk .on{display:inline}
+body:not([data-state=off]) #talk .off{display:none}
+body[data-state=off] #mute{visibility:hidden}
+dialog{border:0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:560px;max-height:84vh;margin:auto auto 0;border-radius:20px 20px 0 0;background:#f7f6f3;color:#1d2224;overflow:auto}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:20px;margin-bottom:14px}
+label{display:block;margin-bottom:14px;font-size:14px;font-weight:600}
+select{display:block;width:100%;margin-top:5px;padding:12px;font:inherit;font-size:16px;font-weight:400;border:1px solid #b9bcb8;border-radius:10px;background:#fff;color:inherit}
+label.chk{display:flex;gap:12px;align-items:flex-start;font-weight:400;font-size:15px}
+.chk input{width:22px;height:22px;flex:none}
+.note{font-size:13px;color:#565d5f;margin-bottom:14px}
+.solid{background:#1d2224;color:#fff;border-radius:12px;width:100%;padding:12px;font-weight:600}
+#list{list-style:none;padding:0;margin-bottom:14px}
+#list li{padding:12px 0;border-bottom:1px solid #dcdcd6}
+#list s{color:#8c2f1f;display:block}#list b{display:block}#list p{font-size:14px;color:#565d5f}
+.link{font-size:14px;text-decoration:underline;color:#565d5f}
 </style>
 </head>
-
-<body>
-<div class="app">
+<body data-state="off">
+<canvas id="face" role="img" aria-label="Nauczycielka"></canvas>
+<img id="still" src="avatars/avatar-01.jpg" alt="Nauczycielka" hidden>
+<div class="shade"></div>
 
 <header>
-  <div class="title">Language Tutor <small>v0.2</small></div>
-  <div id="status" class="status">Gotowy</div>
+  <div><div id="lang"></div><div id="status" role="status"></div><div id="lat" hidden></div></div>
+  <button class="round" id="open-set" aria-label="Ustawienia"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
 </header>
 
-<main>
-  <div id="avatar" class="avatar">
-    <img src="avatar-01.jpg" alt="Avatar 01">
+<div class="bottom">
+  <div id="error" role="alert" hidden></div>
+  <div id="caps"><p id="you"></p><p id="her"></p></div>
+  <div class="bar">
+    <button class="round" id="open-mis" aria-label="Błędy do powtórki"><svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span id="count"></span></button>
+    <button id="talk"><span class="off">Rozpocznij rozmowę</span><span class="on">Zakończ</span></button>
+    <button class="round" id="mute" aria-pressed="false" aria-label="Wycisz mikrofon"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/></svg></button>
   </div>
-
-  <div id="reply" class="bubble">
-    Hola. Cuando quieras, empezamos.
-  </div>
-
-  <div id="heard" class="heard"></div>
-</main>
-
-<div class="controls">
-  <button id="start">Rozpocznij rozmowę</button>
-  <button id="stop" disabled>Zakończ</button>
 </div>
 
-<div class="hint">
-  Rozmowa głosowa działa automatycznie. Nie trzeba naciskać mikrofonu przy kolejnych wypowiedziach.
-</div>
-
-</div>
-
-<script>
-
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-const startBtn = document.querySelector("#start");
-const stopBtn = document.querySelector("#stop");
-const statusEl = document.querySelector("#status");
-const replyEl = document.querySelector("#reply");
-const heardEl = document.querySelector("#heard");
-const avatar = document.querySelector("#avatar");
-
-let active = false;
-let recognition = null;
-let restartTimer = null;
-let speaking = false;
-
-let conversation = [];
-
-function status(t){
-  statusEl.textContent = t;
-}
-
-function speak(text){
-
-  if (!("speechSynthesis" in window)) return;
-
-  speaking = true;
-
-  avatar.classList.add("speaking");
-  status("Mówię…");
-
-  speechSynthesis.cancel();
-
-  const u = new SpeechSynthesisUtterance(text);
-
-  u.lang = "es-ES";
-  u.rate = 0.92;
-
-  u.onend = () => {
-
-    speaking = false;
-
-    avatar.classList.remove("speaking");
-
-    if(active){
-      startListening();
-    }
-
-  };
-
-  speechSynthesis.speak(u);
-}
-
-function startListening(){
-
-  if(!active || !recognition || speaking) return;
-
-  clearTimeout(restartTimer);
-
-  try{
-    recognition.start();
-  }catch(e){}
-
-}
-
-function makeRecognition(){
-
-  if(!SR){
-
-    status("Ta przeglądarka nie obsługuje rozpoznawania mowy");
-
-    return null;
-  }
-
-  const r = new SR();
-
-  r.lang = "es-ES";
-  r.continuous = false;
-  r.interimResults = true;
-  r.maxAlternatives = 1;
-
-  r.onstart = () => {
-
-    avatar.classList.add("listening");
-
-    status("Słucham…");
-
-  };
-
-  r.onresult = (event) => {
-
-    let finalText = "";
-    let interim = "";
-
-    for(
-      let i = event.resultIndex;
-      i < event.results.length;
-      i++
-    ){
-
-      const text = event.results[i][0].transcript;
-
-      if(event.results[i].isFinal){
-        finalText += text;
-      }else{
-        interim += text;
-      }
-
-    }
-
-    if(interim){
-      heardEl.textContent = "Słyszę: " + interim;
-    }
-
-    if(finalText.trim()){
-
-      const text = finalText.trim();
-
-      heardEl.textContent = "Ty: " + text;
-
-      avatar.classList.remove("listening");
-
-      respond(text);
-
-    }
-
-  };
-
-  r.onerror = (event) => {
-
-    avatar.classList.remove("listening");
-
-    if(event.error === "not-allowed"){
-
-      active = false;
-
-      status("Brak zgody na mikrofon");
-
-      startBtn.disabled = false;
-      stopBtn.disabled = true;
-
-      return;
-    }
-
-    if(active){
-
-      restartTimer =
-        setTimeout(startListening,500);
-
-    }
-
-  };
-
-  r.onend = () => {
-
-    avatar.classList.remove("listening");
-
-    if(active && !speaking){
-
-      restartTimer =
-        setTimeout(startListening,350);
-
-    }
-
-  };
-
-  return r;
-}
-
-
-async function respond(text){
-
-  if(!active) return;
-
-  status("Gemini myśli…");
-
-  try{
-
-    conversation.push({
-      role:"user",
-      text:text
-    });
-
-    const response = await fetch("/api/chat",{
-
-      method:"POST",
-
-      headers:{
-        "Content-Type":"application/json"
-      },
-
-      body:JSON.stringify({
-        conversation:conversation
-      })
-
-    });
-
-const raw = await response.text();
-
-console.log("CHAT STATUS:", response.status);
-console.log("CHAT RESPONSE:", raw);
-
-let data;
-
-try {
-  data = JSON.parse(raw);
-} catch (e) {
-  throw new Error(
-    "Serwer zwrócił nie-JSON: " + raw.slice(0, 300)
-  );
-}
-
-if (!response.ok) {
-  throw new Error(
-    data.error || "Błąd Gemini."
-  );
-}
-
-const answer = data.text;
-
-if (!answer) {
-  throw new Error(
-    "Gemini nie zwrócił tekstu."
-  );
-}
-
-conversation.push({
-  role: "model",
-  text: answer
-});
-
-replyEl.textContent = answer;
-
-speak(answer);
-
-  }catch(error){
-
-    console.error("BŁĄD RESPOND():", error);
-
-    replyEl.textContent =
-      "Błąd: " + error.message;
-
-    status("Błąd Gemini");
-
-    if(active){
-
-      setTimeout(startListening,1000);
-
-    }
-
-  }
-
-}
-
-
-startBtn.onclick = () => {
-
-  if(!SR){
-
-    alert(
-      "Spróbuj w Chrome/Edge z obsługą Web Speech API."
-    );
-
-    return;
-  }
-
-  active = true;
-
-  conversation = [];
-
-  recognition = makeRecognition();
-
-  startBtn.disabled = true;
-  stopBtn.disabled = false;
-
-  replyEl.textContent =
-    "Perfecto. Te escucho.";
-
-  speak("Perfecto. Te escucho.");
-
-};
-
-
-stopBtn.onclick = () => {
-
-  active = false;
-
-  clearTimeout(restartTimer);
-
-  if(recognition){
-
-    try{
-      recognition.stop();
-    }catch(e){}
-
-  }
-
-  if("speechSynthesis" in window){
-
-    speechSynthesis.cancel();
-
-  }
-
-  speaking = false;
-
-  avatar.classList.remove(
-    "listening",
-    "speaking"
-  );
-
-  startBtn.disabled = false;
-  stopBtn.disabled = true;
-
-  status("Rozmowa zakończona");
-
-};
-
-</script>
-
+<dialog id="set">
+  <h2>Ustawienia rozmowy</h2>
+  <label>Uczę się języka<select id="target"><option value="es">hiszpański</option><option value="en">angielski</option><option value="de">niemiecki</option><option value="fr">francuski</option><option value="it">włoski</option><option value="pt">portugalski</option><option value="nl">niderlandzki</option><option value="sv">szwedzki</option><option value="no">norweski</option><option value="da">duński</option><option value="fi">fiński</option><option value="cs">czeski</option><option value="uk">ukraiński</option><option value="ru">rosyjski</option><option value="el">grecki</option><option value="tr">turecki</option><option value="ja">japoński</option><option value="ko">koreański</option><option value="zh">chiński</option><option value="ar">arabski</option><option value="hi">hindi</option><option value="pl">polski</option></select></label>
+  <label>Wyjaśnienia w języku<select id="support"><option value="es">hiszpański</option><option value="en">angielski</option><option value="de">niemiecki</option><option value="fr">francuski</option><option value="it">włoski</option><option value="pt">portugalski</option><option value="nl">niderlandzki</option><option value="sv">szwedzki</option><option value="no">norweski</option><option value="da">duński</option><option value="fi">fiński</option><option value="cs">czeski</option><option value="uk">ukraiński</option><option value="ru">rosyjski</option><option value="el">grecki</option><option value="tr">turecki</option><option value="ja">japoński</option><option value="ko">koreański</option><option value="zh">chiński</option><option value="ar">arabski</option><option value="hi">hindi</option><option value="pl">polski</option></select></label>
+  <label>Mój poziom<select id="level"><option value="A0">Zaczynam od zera</option><option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1 i wyżej</option></select></label>
+  <label>Rodzaj zajęć<select id="mode"><option value="talk">Swobodna rozmowa</option><option value="lesson">Lekcja z celem</option><option value="drill">Ćwiczenie moich błędów</option></select></label>
+  <label>Poprawianie błędów<select id="correction"><option value="light">Tylko ważne</option><option value="normal">Po każdej myśli, najważniejsze</option><option value="strict">Dokładnie, z powtórką</option></select></label>
+  <label class="chk"><input type="checkbox" id="captions"><span>Pokazuj napisy</span></label>
+  <label class="chk"><input type="checkbox" id="barge"><span>Mogę przerywać nauczycielce. Wyłącz, jeśli telefon słyszy sam siebie i ona urywa zdania.</span></label>
+  <p class="note">Zmiany języka, poziomu i zajęć działają od następnej rozmowy. W bezpłatnym planie Google może używać treści rozmów do ulepszania swoich usług, więc nie podawaj w nich poufnych danych.</p>
+  <form method="dialog"><button class="solid">Gotowe</button></form>
+</dialog>
+
+<dialog id="mis">
+  <h2>Błędy do powtórki</h2>
+  <p id="empty" class="note">Na razie pusto. Nauczycielka zapisuje tu błędy z rozmów, żeby do nich wracać.</p>
+  <ul id="list"></ul>
+  <button class="solid" id="drill">Przećwicz w rozmowie</button>
+</dialog>
+
+<script type="module" src="app.js"></script>
 </body>
 </html>
