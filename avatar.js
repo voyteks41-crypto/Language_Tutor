@@ -10,6 +10,9 @@ precision highp float;
 in vec2 v; out vec4 o;
 uniform sampler2D img;
 uniform sampler2D lut;      // r: linia ust, g: górna powieka, b: dolna powieka, a: maska oka
+uniform sampler2D hairTex;  // maska luźnych pasm: r lewe, g prawe
+uniform vec2 hair[10];      // wychylenie 5 punktów każdego pasma (lewe, prawe)
+uniform vec2 hairY;         // nasada i koniec pasm
 uniform vec4 view;          // x0,y0,szer,wys kadru w pikselach zdjęcia
 uniform float S;            // rozmiar zdjęcia
 uniform vec4 face;          // cx,cy,rx,ry
@@ -43,8 +46,21 @@ float upW(vec2 p, float lipY){
   return (1.-t*t)*smoothstep(ys.y, lipY, p.y);
 }
 
+// Wychylenie pasma w danym punkcie: od nasady (0) po końcówkę
+vec2 hairAt(vec2 p){
+  vec2 w = texture(hairTex, p/S).rg;
+  if(w.x+w.y < .004) return vec2(0.);
+  float f = clamp((p.y-hairY.x)/(hairY.y-hairY.x), 0., 1.)*4.;
+  int i = int(min(f,3.)); float k = f-float(i);
+  vec2 l = mix(hair[i],hair[i+1],k), r = mix(hair[5+i],hair[6+i],k);
+  float own = 1.+.22*sin(p.x*.055+p.y*.012);      // sąsiednie kosmyki nie ruszają się identycznie
+  return (l*w.x + r*w.y)*own;
+}
+
 void main(){
   vec2 p = view.xy + v*view.zw;
+  vec2 hd = hairAt(p); hd = hairAt(p-hd); hd = hairAt(p-hd);
+  p -= hd;
 
   // --- ruch głowy: łagodna paralaksa, ramiona zostają w miejscu
   vec2 fd = (p-face.xy)/face.zw;
@@ -225,6 +241,8 @@ export class Avatar {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
+    this.initHair();
+
     // krzywe ust i powiek jako tekstura 1D
     const S = cfg.size, raw = new Float32Array(S * 4), d = new Float32Array(S * 4);
     for (let x = 0; x < S; x++) {
@@ -259,6 +277,54 @@ export class Avatar {
     gl.uniform4f(u.brows, ...cfg.brows[0], ...cfg.brows[1]);
   }
 
+  // Maska pasm z linii w pliku JSON: [x, y, połowa szerokości]. Awatar bez pola „hair” działa bez tego ruchu.
+  initHair() {
+    const { gl, cfg, u } = this, h = cfg.hair, N = h ? 256 : 1, d = new Uint8Array(N * N * 4);
+    this.hair = Array.from({ length: 2 }, () => Array.from({ length: 5 }, () => ({ x: 0, y: 0, vx: 0, vy: 0 })));
+    if (h) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = (i + .5) / N * cfg.size, y = (j + .5) / N * cfg.size;
+      [h.left, h.right].forEach((path, c) => {
+        let best = 0;
+        for (let n = 1; n < path.length; n++) {
+          const [ax, ay, aw] = path[n - 1], [bx, by, bw] = path[n], dx = bx - ax, dy = by - ay;
+          const k = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+          const e = 1 - clamp((Math.hypot(x - ax - dx * k, y - ay - dy * k) - lerp(aw, bw, k)) / h.feather);
+          best = Math.max(best, e * e * (3 - 2 * e));
+        }
+        d[(j * N + i) * 4 + c] = Math.round(best * 255);
+      });
+    }
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR);
+    for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(u.hairTex, 2);
+    gl.uniform2f(u.hairY, h ? h.top : 0, h ? h.bottom : 1);
+  }
+
+  // Każde pasmo to łańcuch 5 punktów: pierwszy trzyma się głowy, kolejne gonią poprzedni z oporem powietrza.
+  stepHair(dt, t) {
+    const m = this.m, h = this.cfg.hair;
+    if (!h) return;
+    const steps = Math.max(1, Math.ceil(dt * 90)), s = dt / steps;
+    this.hair.forEach((c, side) => {
+      const root = c[0], w = side ? 6.1 : 5.4;                 // strony mają różny rytm
+      const rx = (m.x + m.rot * 420) * 2.2, ry = m.y * 1.1;
+      const x0 = root.x, y0 = root.y;
+      for (let q = 1; q <= steps; q++) {
+        root.x = lerp(x0, rx, q / steps); root.y = lerp(y0, ry, q / steps);
+        for (let i = 1; i < 5; i++) {
+          const a = c[i], b = c[i - 1];
+          const air = (Math.sin(t * .9 + side * 2 - i * .6) + .6 * Math.sin(t * 1.7 + side * 4 - i * .8)) * 30;
+          a.vx += (w * w * (b.x - a.x) - w * .85 * a.vx + air) * s;
+          a.vy += (w * w * 1.6 * (b.y - a.y) - w * 1.2 * a.vy) * s;
+          a.x += a.vx * s; a.y += a.vy * s;
+        }
+      }
+    });
+  }
+
   setState(s) { if (s !== this.state) { this.state = s; if (s === 'thinking') this.nextGaze = 0; } }
   setMouth(weights, energy) { this.weights = weights; this.energy = energy; }
   acknowledge() { this.nod = 1; }        // drobne skinienie, gdy uczeń skończy mówić
@@ -289,6 +355,8 @@ export class Avatar {
     m.x = lerp(m.x, n(.61, 1.13, 1) * 8 * amp, k(4));
     m.y = lerp(m.y, n(.53, 1.31, 2) * 5 * amp + (speaking ? this.energy * 7 : 0) + nod, k(7));
     m.rot = lerp(m.rot, n(.37, .83, 3) * .011 * amp + tilt, k(3));
+
+    this.stepHair(dt, t);
 
     // brwi: akcent przy głośniejszych sylabach
     this.browT = Math.max(this.browT - dt * 1.5, speaking && this.energy > .75 ? .8 : 0);
@@ -326,6 +394,8 @@ export class Avatar {
     gl.uniform4f(u.head, p.x, p.y, p.rot, p.breath);
     for (const n of ['jaw', 'wide', 'press', 'relax', 'blink', 'brow', 'upper']) gl.uniform1f(u[n], p[n]);
     gl.uniform2f(u.gaze, p.gaze[0], p.gaze[1]);
+    if (cfg.hair) gl.uniform2fv(u['hair[0]'], (p.hair || this.hair).flatMap((c) =>
+      c.flatMap((a) => [clamp(a.x - c[0].x, -30, 30), clamp(a.y - c[0].y, -12, 12)])));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }
